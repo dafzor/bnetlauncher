@@ -60,6 +60,11 @@ namespace bnetlauncher
         public bool MustBeRunning { get; protected set; }
 
         /// <summary>
+        /// Flag that defines if the launch command can be sent again while the game hasn't started.
+        /// </summary>
+        public bool CanRelaunch { get; protected set; }
+
+        /// <summary>
         /// Allows checking or setting if the client was started by bnetlauncher.
         /// It does so by using the checking, creating or deleting of a flag file.
         /// </summary>

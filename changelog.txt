@@ -1,5 +1,10 @@
 Version History
 ---------------
+2.27
+* Fixed games not launching when the battle.net client wasn't already running
+* Retry now sends the launch command again instead of only looking for the game
+* Fixed the Call of Duty: Modern Warfare 2 Campaign Remastered code in the readme
+
 2.26
 + Added for World of Warcraft Burning Crusade Anniversary support courtesy of AdamsGH
 * Optimizations for launching games dependent on button click courtesy of AdamsGH
