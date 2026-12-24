@@ -40,6 +40,7 @@ namespace bnetlauncher.Clients
             Name = "Battle.net";
             Exe = "battle.net.exe";
             MustBeRunning = false;
+            CanRelaunch = true;
         }
 
         /// <summary>

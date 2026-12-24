@@ -95,6 +95,21 @@ namespace bnetlauncher
         /// </summary>
         static int param_timeout = 15;
 
+        /// <summary>
+        /// Minimum time to wait for the game when the client had to be started first.
+        /// Not used if the timeout was set trough the command line.
+        /// </summary>
+        const int cold_start_timeout = 60;
+
+        /// <summary>
+        /// Time to wait for the game before sending the launch command again.
+        /// </summary>
+        const int relaunch_interval = 5;
+
+        /// <summary>
+        /// Flag to know if the timeout was set trough the command line.
+        /// </summary>
+        static bool param_timeout_set = false;
 
         /// <summary>
         /// Flag to leave the client open if we launch it.
@@ -187,6 +202,7 @@ namespace bnetlauncher
                             try
                             {
                                 param_timeout = Convert.ToInt32(args[++i], CultureInfo.InvariantCulture);
+                                param_timeout_set = true;
                                 Logger.Information($"Changing timeout to '{param_timeout}'.");
                             }
                             catch (Exception ex)
@@ -316,7 +332,8 @@ namespace bnetlauncher
             #endregion
 
             // Make sure the client is running
-            if (!selected_client.IsRunning)
+            var client_was_running = selected_client.IsRunning;
+            if (!client_was_running)
             {
                 // Start the client
                 if (!selected_client.Start(!param_leaveopen, (param_notask || selected_game.Options.Contains("notask"))))
@@ -324,6 +341,11 @@ namespace bnetlauncher
                     Logger.Information($"Client '{selected_client.Name}' not running and/or failed to start it.");
                     ShowMessageAndExit($"Couldn't find the {selected_client.Name} running and failed to start it.\nExiting application",
                         "Client not found");
+                }
+
+                if (!param_timeout_set && param_timeout < cold_start_timeout)
+                {
+                    param_timeout = cold_start_timeout;
                 }
             }
             else
@@ -345,10 +367,12 @@ namespace bnetlauncher
             }
 
             // If nolaunch is selected don't actually launch the game but instead shows the client window and adds 1 minute to param_timeout
+            var can_relaunch = selected_client.CanRelaunch && !selected_game.Options.Contains("nolaunch");
+            var launched = true;
             if (!selected_game.Options.Contains("nolaunch"))
             {
                 Logger.Information($"Issuing game launch command '{selected_game.Cmd}' at '{launch_request_date.ToString("hh:mm:ss.ffff", CultureInfo.InvariantCulture)}'");
-                selected_client.Launch(selected_game.Cmd);
+                launched = selected_client.Launch(selected_game.Cmd);
             }
             else
             {
@@ -359,8 +383,9 @@ namespace bnetlauncher
             var game_process_id = 0;
             do
             {
-                // Searches for a game started trough the client for 15s
-                game_process_id = Processes.GetProcessByNameAfterDate(selected_game.Exe, launch_request_date, param_timeout);
+                // Searches for a game started trough the client until the timeout. A client that was just started or that
+                // failed to launch might only show the game page, in that case we send the launch command again.
+                game_process_id = WaitForGame(launch_request_date, launched, can_relaunch && (!client_was_running || !launched));
 
                 // did we find it?
                 if (game_process_id == 0)
@@ -383,6 +408,10 @@ namespace bnetlauncher
                     {
                         case DialogResult.Retry:
                             Logger.Information("User chose to retry searching for game.");
+                            if (can_relaunch)
+                            {
+                                launched = selected_client.Launch(selected_game.Cmd);
+                            }
                             continue; // back to the begining and try again
 
                         case DialogResult.Cancel:
@@ -507,6 +536,40 @@ namespace bnetlauncher
 
             Logger.Information("All operations successful, exiting");
             launcher_mutex.Close();
+        }
+
+        /// <summary>
+        /// Waits for the selected game process to start, optionally sending the launch command again while it doesn't.
+        /// </summary>
+        /// <param name="launch_date">Only processes started after this date are considered.</param>
+        /// <param name="launched">Result of the launch command already sent.</param>
+        /// <param name="relaunch">True to keep sending the launch command until the game starts.</param>
+        /// <returns>Process id of the game or 0 if it didn't start within the timeout.</returns>
+        private static int WaitForGame(DateTime launch_date, bool launched, bool relaunch)
+        {
+            var search = Stopwatch.StartNew();
+            while (true)
+            {
+                var remaining = param_timeout - (int)search.Elapsed.TotalSeconds;
+                if (remaining <= 0)
+                {
+                    return 0;
+                }
+
+                // No reason to wait long for the game if we know the launch failed
+                var wait = relaunch ? Math.Min(remaining, launched ? relaunch_interval : 2) : remaining;
+                var process_id = Processes.GetProcessByNameAfterDate(selected_game.Exe, launch_date, wait);
+                if (process_id != 0 || !relaunch)
+                {
+                    return process_id;
+                }
+
+                if (search.Elapsed.TotalSeconds < param_timeout)
+                {
+                    Logger.Information($"Game not running yet, issuing launch command '{selected_game.Cmd}' again.");
+                    launched = selected_client.Launch(selected_game.Cmd);
+                }
+            }
         }
 
         /// <summary>

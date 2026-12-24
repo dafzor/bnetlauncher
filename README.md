@@ -36,7 +36,7 @@ with minimal/no interaction with the battle.net client while still being automat
 |codbo4         | Call of Duty: Black Ops 4                             |
 |codbocw        | Call of Duty: Black Ops Cold War                      |
 |codmw2019      | Call of Duty: Modern Warfare (2019)                   |
-|codmw2crm      | Call of Duty: Modern Warfare 2 Campaign Remastered    |
+|codmw2cr       | Call of Duty: Modern Warfare 2 Campaign Remastered    |
 |codmw2         | Call of Duty: Modern Warfare 2 + Warzone 2            |
 |codhq          | Call of Duty HQ (MW3 2023 and up)                     |
 |cb4            | Crash Bandicoot 4: It's About Time                    |

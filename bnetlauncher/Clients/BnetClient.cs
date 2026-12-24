@@ -39,6 +39,7 @@ namespace bnetlauncher.Clients
             Name = "Battle.net";
             Exe = "battle.net.exe";
             MustBeRunning = false;
+            CanRelaunch = true;
         }
 
         /// <summary>
@@ -148,7 +149,49 @@ namespace bnetlauncher.Clients
             // well (SystemSurvey.exe, Battle.net Helper.exe).
             // TODO: Find a way to do this that doesn't feel like a hack.
             Thread.Sleep(2000);
-            return WaitUntilReady();
+            if (!WaitUntilReady())
+            {
+                return false;
+            }
+
+            // The helpers start before the client has logged in and loaded its main window. Launch commands sent
+            // before that will only open the game page, so we also wait for the window.
+            WaitForMainWindow();
+            return true;
+        }
+
+        /// <summary>
+        /// Waits for the battle.net client main window to show, which only happens after it has logged in.
+        /// Clients set to start minimized never show it so we don't treat it as an error.
+        /// </summary>
+        /// <param name="timeout">Amount of time to wait in seconds. Default is 30s</param>
+        /// <returns>True if the main window was found, false otherwise.</returns>
+        protected bool WaitForMainWindow(int timeout = 30)
+        {
+            Logger.Information("Waiting for battle.net client main window.");
+
+            DateTime search_start_time = DateTime.Now;
+            while (DateTime.Now.Subtract(search_start_time).TotalSeconds < timeout)
+            {
+                foreach (var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe)))
+                {
+                    using (proc)
+                    {
+                        if (proc.MainWindowHandle != IntPtr.Zero && proc.MainWindowTitle == "Battle.net")
+                        {
+                            Logger.Information($"Found main window with pid:'{proc.Id}'.");
+
+                            // Small pause to give time for the UI to load
+                            Thread.Sleep(1000);
+                            return true;
+                        }
+                    }
+                }
+                Thread.Sleep(250);
+            }
+
+            Logger.Warning("Main window not found, continuing without it.");
+            return false;
         }
 
         /// <summary>
